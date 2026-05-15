@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Bulletin d'Appel CIPL – synchro multi-appareils</title>
+    <!-- PWA Meta -->
+    <meta name="theme-color" content="#0a2a38">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Segoe UI',Roboto,Arial,sans-serif;background:#eef2f7;padding:24px 20px;color:#1e293b}
+        .container{max-width:1400px;margin:0 auto;background:white;border-radius:24px;box-shadow:0 20px 35px -12px rgba(0,0,0,0.15);overflow:hidden}
+        .header{background:linear-gradient(135deg,#0a2a38,#0f3b4f);padding:20px 30px;color:white;border-bottom:4px solid #e6b422}
+        .header h1{font-size:24px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+        .header h1 span{background:#e6b422;color:#0b2b3b;font-size:15px;padding:4px 12px;border-radius:30px;font-weight:800}
+        .header-sub{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:13px;font-weight:500;opacity:0.9}
+        .controls-bar{background:#f8fafc;padding:14px 24px;border-bottom:1px solid #e2e8f0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+        .date-lieu{display:flex;gap:16px;background:white;padding:6px 16px;border-radius:40px;box-shadow:0 1px 3px rgba(0,0,0,0.05);flex-wrap:wrap;align-items:center}
+        .date-lieu label{font-weight:700;color:#334155;font-size:13px}
+        .date-lieu input{border:1px solid #cbd5e1;border-radius:20px;padding:4px 10px;font-weight:500;background:#fefce8;font-size:13px}
+        .search-bar{flex:1;max-width:340px;display:flex;align-items:center;background:white;border-radius:40px;border:1px solid #cbd5e1;padding:5px 14px;gap:8px}
+        .search-bar input{border:none;outline:none;width:100%;font-size:13.5px;background:transparent}
+        .action-buttons{display:flex;gap:10px;flex-wrap:wrap}
+        button{border:none;background:white;padding:8px 16px;border-radius:40px;font-weight:600;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.18s}
+        .btn-primary{background:#0f3b4f;color:white}
+        .btn-primary:hover{background:#1e5a74}
+        .btn-gold{background:#e6b422;color:#2d2a1f}
+        .btn-gold:hover{background:#d4a91a}
+        .filter-section{padding:12px 24px;border-bottom:1px solid #e2e8f0;background:#f8fafc}
+        .filter-group{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px}
+        .filter-group:last-child{margin-bottom:0}
+        .filter-label{font-weight:800;font-size:13px;color:#1e3a5f;background:#e6edf5;padding:4px 12px;border-radius:30px;white-space:nowrap}
+        .filter-btn{background:white;border:2px solid #cbd5e1;padding:6px 18px;border-radius:40px;font-weight:700;font-size:13px;cursor:pointer}
+        .filter-btn.active{background:#1e3a5f;color:white;border-color:#1e3a5f}
+        .filter-count{background:#1e3a5f20;padding:2px 8px;border-radius:30px;font-size:11px;font-weight:600;margin-left:6px}
+        .brigade-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:20px}
+        .brigade-actions button{background:#e2e8f0;color:#1e293b;padding:4px 12px;font-size:11px}
+        .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;padding:18px 24px;background:#fff;border-bottom:1px solid #e9eef3}
+        .stat-card{background:#f1f5f9;border-radius:18px;padding:12px;text-align:center}
+        .stat-card .number{font-size:32px;font-weight:800}
+        .present-num{color:#15803d}
+        .absent-num{color:#b91c1c}
+        .promo-stats{display:flex;gap:16px;padding:0 24px 16px;flex-wrap:wrap;border-bottom:1px solid #e9eef3}
+        .promo-stat-card{flex:1;min-width:140px;background:white;border-radius:14px;padding:11px;border-left:4px solid;text-align:center}
+        .promo-stat-card.epl3{border-left-color:#8b5cf6;background:#f5f3ff}
+        .promo-stat-card.epl4{border-left-color:#10b981;background:#ecfdf5}
+        .promo-stat-card.epl5{border-left-color:#f59e0b;background:#fffbeb}
+        .table-wrapper{padding:0 22px 22px;overflow-x:auto}
+        table{width:100%;border-collapse:collapse;font-size:13px}
+        th{background:#1e2f3a;color:white;padding:11px 8px;text-align:center;border:1px solid #2c4b5c}
+        td{border:1px solid #e0e7ef;padding:9px 7px;background:white;vertical-align:middle}
+        .absent-row td{background:#fff6f0 !important}
+        .grade-badge{display:inline-block;padding:4px 10px;border-radius:20px;font-weight:800;font-size:11px;min-width:55px}
+        .grade-epl3{background:#8b5cf6;color:white}
+        .grade-epl4{background:#10b981;color:white}
+        .grade-epl5{background:#f59e0b;color:white}
+        .brig-badge{display:inline-block;padding:3px 9px;border-radius:20px;font-weight:700;font-size:11px;min-width:60px}
+        .bb-alpha{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd}
+        .bb-bravo{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7}
+        .bb-charlie{background:#fef9c3;color:#92400e;border:1px solid #fcd34d}
+        .bb-delta{background:#fee2e2;color:#dc2626;border:1px solid #fca5a5}
+        .bb-none{background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1}
+        select{padding:5px 8px;border-radius:18px;border:1px solid #cbd5e1;background:white;font-weight:500;font-size:12px;cursor:pointer}
+        .motif-select{min-width:138px}
+        .recap-section{background:#fefbf5;margin:8px 22px 22px;border-radius:18px;padding:18px;border:1px solid #fee2c2}
+        .recap-title{font-size:17px;font-weight:800;margin-bottom:14px;border-left:5px solid #e6b422;padding-left:14px}
+        .motif-group{margin-bottom:16px}
+        .motif-header{font-weight:800;background:#f1e9d8;display:inline-block;padding:3px 12px;border-radius:30px;font-size:12.5px;margin-bottom:7px}
+        .people-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+        .person-tag{background:white;border-radius:30px;padding:3px 11px;font-size:11.5px;font-weight:600;border:1px solid #f0c9a0}
+        .footer-note{margin:12px 24px 24px;text-align:right;font-style:italic;color:#4b5563;font-size:12px;border-top:1px solid #e2e8f0;padding-top:14px}
+        .sync-status{font-size:12px;background:#e2e8f0;padding:4px 12px;border-radius:20px;color:#1e293b;margin-left:15px}
+        .add-student-btn{background:#10b981;color:white;padding:4px 12px;border-radius:30px;font-size:11px;margin-left:10px}
+        .delete-student-btn{background:#ef4444;color:white;padding:2px 8px;border-radius:20px;font-size:10px;margin-left:8px;cursor:pointer}
+        @media (max-width:700px){th,td{font-size:11px;padding:5px 4px}.controls-bar,.filter-group{flex-direction:column;align-items:stretch}.search-bar{max-width:100%}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📋 BULLETIN D'APPEL <span>CIPL – Centre d'Instruction des Pilotes de Ligne</span></h1>
+        <div class="header-sub">
+            <div>✈️ FORCES ROYALES AIR – BASE AÉRIENNE DE SOUTIEN GÉNÉRAL</div>
+            <div>📅 Promotions EPL3 · EPL4 · EPL5</div>
+        </div>
+    </div>
+
+    <div class="controls-bar">
+        <div class="date-lieu">
+            <div><label>🏢 LIEU :</label> <input type="text" id="lieuInput" value="BENSLIMANE"></div>
+            <div><label>📆 DATE :</label> <input type="text" id="dateInput" value="01/05/2026"></div>
+        </div>
+        <div class="search-bar">
+            <span>🔍</span>
+            <input type="text" id="searchInput" placeholder="Rechercher...">
+        </div>
+        <div class="action-buttons">
+            <button class="btn-gold" id="resetAllPresentBtn">✅ Tout PRÉSENT (global)</button>
+            <button class="btn-primary" id="generateDocBtn">📄 GÉNÉRER BULLETIN</button>
+        </div>
+    </div>
+
+    <!-- Filtres avec actions par brigade -->
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">🟣 EPL3</span>
+        <button class="filter-btn" data-filter="epl3">🟣 EPL3 uniquement</button>
+        <div class="brigade-actions"><button id="presentAll_epl3">✅ Tout présent</button><button id="absentAll_epl3">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL3">➕ Ajouter élève</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">🎓 EPL4 Alpha</span>
+        <button class="filter-btn" data-filter="epl4_Alpha">🔵 ALPHA <span id="e4AlphaCount" class="filter-count">23</span></button>
+        <div class="brigade-actions"><button id="presentAll_epl4_Alpha">✅ Tout présent</button><button id="absentAll_epl4_Alpha">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL4" data-brigade="Alpha">➕ Ajouter</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">🎓 EPL4 Bravo</span>
+        <button class="filter-btn" data-filter="epl4_Bravo">🟢 BRAVO <span id="e4BravoCount" class="filter-count">23</span></button>
+        <div class="brigade-actions"><button id="presentAll_epl4_Bravo">✅ Tout présent</button><button id="absentAll_epl4_Bravo">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL4" data-brigade="Bravo">➕ Ajouter</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">🎓 EPL4 Charlie</span>
+        <button class="filter-btn" data-filter="epl4_Charlie">🟡 CHARLIE <span id="e4CharlieCount" class="filter-count">23</span></button>
+        <div class="brigade-actions"><button id="presentAll_epl4_Charlie">✅ Tout présent</button><button id="absentAll_epl4_Charlie">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL4" data-brigade="Charlie">➕ Ajouter</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">🎓 EPL4 Delta</span>
+        <button class="filter-btn" data-filter="epl4_Delta">🔴 DELTA <span id="e4DeltaCount" class="filter-count">23</span></button>
+        <div class="brigade-actions"><button id="presentAll_epl4_Delta">✅ Tout présent</button><button id="absentAll_epl4_Delta">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL4" data-brigade="Delta">➕ Ajouter</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">✈️ EPL5 Alpha</span>
+        <button class="filter-btn" data-filter="epl5_Alpha">🔵 ALPHA <span id="e5AlphaCount" class="filter-count">16</span></button>
+        <div class="brigade-actions"><button id="presentAll_epl5_Alpha">✅ Tout présent</button><button id="absentAll_epl5_Alpha">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL5" data-brigade="Alpha">➕ Ajouter</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">✈️ EPL5 Bravo</span>
+        <button class="filter-btn" data-filter="epl5_Bravo">🟢 BRAVO <span id="e5BravoCount" class="filter-count">21</span></button>
+        <div class="brigade-actions"><button id="presentAll_epl5_Bravo">✅ Tout présent</button><button id="absentAll_epl5_Bravo">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL5" data-brigade="Bravo">➕ Ajouter</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><span class="filter-label">✈️ EPL5 Charlie</span>
+        <button class="filter-btn" data-filter="epl5_Charlie">🟡 CHARLIE <span id="e5CharlieCount" class="filter-count">21</span></button>
+        <div class="brigade-actions"><button id="presentAll_epl5_Charlie">✅ Tout présent</button><button id="absentAll_epl5_Charlie">❌ Tout absent</button><button class="add-student-btn" data-promo="EPL5" data-brigade="Charlie">➕ Ajouter</button></div>
+    </div></div>
+    <div class="filter-section"><div class="filter-group"><button class="filter-btn active" data-filter="all">🌍 Toutes promotions</button></div></div>
+
+    <div class="stats-grid">
+        <div class="stat-card"><div class="number" id="totalCount">168</div><div class="label">Effectif Total</div></div>
+        <div class="stat-card"><div class="number present-num" id="presentCount">168</div><div class="label">Présents</div></div>
+        <div class="stat-card"><div class="number absent-num" id="absentCount">0</div><div class="label">Absents</div></div>
+    </div>
+    <div class="promo-stats" id="promoStatsContainer"></div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>#</th><th>PROMO</th><th>BRIGADE</th><th>NOM</th><th>PRÉNOM</th><th>PRÉSENCE</th><th>MOTIF</th><th>Action</th></tr></thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+    <div class="recap-section"><div class="recap-title">📌 RÉCAPITULATIF DES ABSENCES</div><div id="dynamicRecap"></div></div>
+    <div class="footer-note">✈️ Motifs : MISSION, PTC, PCD, PLD, ASM. <span class="sync-status" id="syncStatus">🟢 Synchronisé</span></div>
+</div>
+
+<script>
+    // ==================== CONFIGURATION FIREBASE (À REMPLACER) ====================
+    const firebaseConfig = {
+        apiKey: "VOTRE_API_KEY",
+        authDomain: "VOTRE_PROJET.firebaseapp.com",
+        projectId: "VOTRE_PROJET",
+        storageBucket: "VOTRE_PROJET.appspot.com",
+        messagingSenderId: "VOTRE_SENDER_ID",
+        appId: "VOTRE_APP_ID"
+    };
+    // ============================================================================
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const studentsCollection = db.collection("students");
+    const metaDoc = db.collection("metadata").doc("current");
+
+    // ==================== DONNÉES STATIQUES (TOUS LES ÉLÈVES) ====================
+    const epl3Data = [
+        {nom:"ACHAHBOUNE", prenom:"MOHAMMED AMINE"},{nom:"CHIHAB", prenom:"ESSAFI"},
+        {nom:"EL FASSI EL FIHRI", prenom:"MOHAMED"},{nom:"EL MAACHI", prenom:"HASSAN"},
+        {nom:"FOURARI", prenom:"YOUSSEF"},{nom:"HASSOUN", prenom:"AYA"},
+        {nom:"KASSID", prenom:"YASSINE"},{nom:"KHABOUSS", prenom:"YAHIA"},
+        {nom:"KIKER", prenom:"ABDERAHMAN"},{nom:"MEZRITI", prenom:"HOUDA"},
+        {nom:"NAJIH", prenom:"SAAD"},{nom:"NAKOURI", prenom:"MOHAMMED"},
+        {nom:"NASSIH", prenom:"SALAHEDDINE"},{nom:"OUCHALA", prenom:"OUSSAMA"},
+        {nom:"RAMDANI", prenom:"IKRAM"},{nom:"REMMAN", prenom:"SALIM"},
+        {nom:"ZEJLI", prenom:"LAMIAE"},{nom:"ZOUHIR", prenom:"RACHID"}
+    ];
+
+    const BRIGADES_EPL4 = {
+        Alpha: [["BABALAHCEN","MOHAMED"],["BENALI","ANAS"],["BOUALLAGA","HAJAR"],["BOUZEGGAR","ADAM"],["DAOUDI","ACHRAF"],["EL BACHIRI","KHALIL"],["EL OMARI","NISRINE"],["EL KHAL","HATIM"],["EZ-ZAHOURI","AYMANE"],["GUITAOUI","AYA"],["HADAR","AHMED"],["KARMOUCHI","HIND"],["KAROUCHI","SALAHEDDINE"],["KASSBI","MOUAD"],["MEHNI","FATIMA EZZAHRA"],["MOUNAZIH","ILYASSE"],["NACIRI","SOUHAYLA"],["OUAKOUR","AYMANE"],["OUBENAL","HIBA"],["RAJAD","AFAF"],["REDA","SYHAM"],["SOUFI","MOHAMED"],["ZEKKAOUI","IHSSAN"]],
+        Bravo: [["ECHBIHI","REDA"],["KHATTA","HAFSA"],["BOUNSIR","RANIA"],["ZAINABI","OTHMANE"],["BENAROUD","YOUSSEF"],["DERRAR","IKRAM"],["MESBAHI","MOHAMED"],["TAHROUCH","MARIA"],["KHABBAZ","KHALID"],["INEFLAS","ABDERRAHMANE"],["BARHRHOUJ","WIAME"],["MOURID","AHLAM"],["BOUCHRAHI","YASSMINE"],["LAMRANI","LINA"],["EL ALAMA","RAYANE"],["EL FAROUKI","AYMAN"],["AZOUGHAGH","WAEL"],["MESSOUDI","MOUAD"],["FITHANE","SARAH"],["SAFI","ALAA"],["OUACHAO","MOHAMMED"],["ABDELLAOUI","SOUFIANE"],["KARIM","YAHYA"]],
+        Charlie: [["Afzagour","Hafsa"],["Ahmid","Youssef"],["Ahouzi","Zakaria"],["Bahir","Hajar"],["Belghiti","Asmae"],["Benabed","Hassan"],["Jamal Eddine","Ibrahim"],["Boughlala","Haitham"],["Bouhzama","Driss"],["Darrag","Fatima Zahra"],["Eddahbi","Oussama"],["El Ouardini","Reda"],["El Rhazoui","Mokhtar"],["Ghouat","Mohamed"],["Guerrab","Wissal"],["Jouahi","Adnane"],["Hanafi","Hamza Souhail"],["Hdouch","Ahmed"],["Laaroussi","Ali"],["Moujoual","Aya"],["Rafei","Adam"],["Wadih","Badr"],["BENHAMMOU","MOHAMMED"]],
+        Delta: [["AMALI","ZAKARIAE"],["ASKAOUYIT","YOUSSEF"],["BENBOUCHTA","ABDELADIM"],["BOUAKIL","SALAH"],["CHENTOUF","ABIR"],["EDDAOUDI","SAAD"],["EL ATARI","ADAM"],["ELHASSOUNI","MOURAD"],["EL HIHI","MANAL"],["EL YAAGOUBI","ABELGHANI"],["KARAMI","ADAM"],["KIDARI","RIM"],["MACHCMOURE","ACHRAF"],["NAJI","HAYTHAM"],["OUDDI","MOHAMMED"],["SKALLI","MEHDI"],["TABACHE","WASSIM"],["TAFALI","WAJIH"],["TOUZI","WISSAL"],["ZAD","BASMA"],["BENICHOU","DOAA"],["BOUHRAOUA","ISSAM"],["MERBAH","HOSSAM"]]
+    };
+
+    const BRIGADES_EPL5 = {
+        Alpha: [["SMIDI","AMINE"],["LOTF ELILAH","ABDELBASSET"],["ALKALAY","SAAD"],["HAZZOUTE","TARIK"],["BAKKALI","IMRANE"],["RIDA","OUSSAMA"],["BENCHAJIA","MOHAMED REDA"],["GOUCHY","OUSSAMA"],["EL MOUSTARIH","HAFSSA"],["TOURAOUI","MOHAMED"],["LOUEKILI","MEHDI"],["BELRHITI","ABRARE"],["AIT KECHKECH","ANASS"],["AIT BENAALI","AMINE"],["ASSABAA","SAAD"],["BOURRAIS","AFAF"]],
+        Bravo: [["OUKERROU","MOUAAD"],["OUAKAF","EL MEHDI"],["BENCHEKROUN","SALIM"],["MRABT","ZAKARIAE"],["EL OIZANI","ANASS"],["ELHAOUATE","MOHAMED"],["ZOUHRY","WALID"],["TINDOUFTE","MOHAMED TAHA"],["HAJRI","AYA"],["HASSOUNY","AYMAN"],["BERRAHOU","TAHA AHMED"],["AIT BEN HASSI","YOUSSEF AMINE"],["LAAYOUNE","MAJD"],["HAFI","LUKMAN"],["EL GOUTIT","AICHA"],["EL JEMMALI","OUMAIMA"],["BELBARD","ASSMAA"],["SELLAL","BASMA"],["BAKKAL","ANAS"],["LAMINE","MOHAMED BADR"],["MOULABBI","ANAS"]],
+        Charlie: [["AMRHAR","HAITAM"],["BARIZ","ABDESSAMAD"],["EL-ACHIR","TAHA"],["AIT MANSOR","FATIMA EZZAHRA"],["EL MEKHANTAR","AYMANE"],["AL KHARASSANI","ABDELGHANI"],["CHOUIKH","HICHAM"],["RGUIG","KAWTAR"],["MOUHSSINY","KARIM"],["AMELI","AHMED YASSINE"],["SAOUD","KHADIJA"],["BOUMHAIDI","AMINE"],["NAJIHI","ANAS"],["KHALED","FAHD"],["EL IDRISSI BOUZAIDI","HATIM"],["ABBOUR","MOHAMED REDA"],["BRICHA","YOUSSRA"],["MOHAMED ABDOU","SEIF-EDDINE"],["HEDDA","ABDERRAHMANE"],["RAHOUI","YOUSSEF"],["BAMMI","SAFAE"]]
+    };
+
+    // Construction des listes dynamiques (permettront les ajouts/suppressions)
+    let epl4Raw = [];
+    for (const brigade of Object.values(BRIGADES_EPL4)) epl4Raw.push(...brigade.map(([n,p]) => ({nom:n, prenom:p})));
+    let epl5Raw = [];
+    for (const brigade of Object.values(BRIGADES_EPL5)) epl5Raw.push(...brigade.map(([n,p]) => ({nom:n, prenom:p})));
+
+    function normalize(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();}
+    function buildLookupMap(obj){const m=new Map(); for(const[brig,list]of Object.entries(obj)){list.forEach(([n,p]) => {m.set(normalize(n)+"||"+normalize(p), brig);});} return m;}
+    const epl4Lookup=buildLookupMap(BRIGADES_EPL4), epl5Lookup=buildLookupMap(BRIGADES_EPL5);
+    function getBrigade(student){if(student.grade==='EPL3')return null; const key=normalize(student.nom)+"||"+normalize(student.prenom); return student.grade==='EPL4'?epl4Lookup.get(key):epl5Lookup.get(key);}
+    function buildStudents(raw,grade){return raw.map(s=>{const stu={...s,grade,presence:"PRESENT",motif:""}; stu.brigade=getBrigade(stu); return stu;});}
+
+    let epl3 = epl3Data.map(s=>({...s,grade:"EPL3",presence:"PRESENT",motif:"",brigade:null}));
+    let epl4 = buildStudents(epl4Raw,"EPL4");
+    let epl5 = buildStudents(epl5Raw,"EPL5");
+
+    function alphaSort(a,b){const n=a.nom.localeCompare(b.nom,'fr'); if(n!==0)return n; return a.prenom.localeCompare(b.prenom,'fr');}
+    epl3.sort(alphaSort); epl4.sort(alphaSort); epl5.sort(alphaSort);
+    let allStudents = [...epl3, ...epl4, ...epl5];
+    allStudents.forEach((s,i)=>s.id=`s_${i}`);
+
+    const THEO = {EPL3:epl3.length, EPL4:epl4.length, EPL5:epl5.length};
+    const ALLOWED_MOTIFS = ["ASM","MISSION","PCD","PLD","PTC"];
+    let customMotifs = [];
+    function getMotifs(){return[...new Set([...ALLOWED_MOTIFS,...customMotifs])];}
+
+    let activeFilter = "all";
+    const tbody=document.getElementById("tableBody");
+    const totalSpan=document.getElementById("totalCount");
+    const presentSpan=document.getElementById("presentCount");
+    const absentSpan=document.getElementById("absentCount");
+    const recapDiv=document.getElementById("dynamicRecap");
+    const promoStatsDiv=document.getElementById("promoStatsContainer");
+    const searchInput=document.getElementById("searchInput");
+    const lieuInput=document.getElementById("lieuInput");
+    const dateInput=document.getElementById("dateInput");
+    const generateDocBtn=document.getElementById("generateDocBtn");
+
+    function esc(s){return s?.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]))||"";}
+
+    function getFilteredList(){
+        let list=allStudents;
+        if(activeFilter==="epl3")list=list.filter(s=>s.grade==="EPL3");
+        else if(activeFilter==="epl4_Alpha")list=list.filter(s=>s.grade==="EPL4"&&s.brigade==="Alpha");
+        else if(activeFilter==="epl4_Bravo")list=list.filter(s=>s.grade==="EPL4"&&s.brigade==="Bravo");
+        else if(activeFilter==="epl4_Charlie")list=list.filter(s=>s.grade==="EPL4"&&s.brigade==="Charlie");
+        else if(activeFilter==="epl4_Delta")list=list.filter(s=>s.grade==="EPL4"&&s.brigade==="Delta");
+        else if(activeFilter==="epl5_Alpha")list=list.filter(s=>s.grade==="EPL5"&&s.brigade==="Alpha");
+        else if(activeFilter==="epl5_Bravo")list=list.filter(s=>s.grade==="EPL5"&&s.brigade==="Bravo");
+        else if(activeFilter==="epl5_Charlie")list=list.filter(s=>s.grade==="EPL5"&&s.brigade==="Charlie");
+        if(searchInput.value.trim()){const q=searchInput.value.trim().toLowerCase(); list=list.filter(s=>s.nom.toLowerCase().includes(q)||s.prenom.toLowerCase().includes(q)||(s.brigade||"").toLowerCase().includes(q)||s.grade.toLowerCase().includes(q));}
+        return list;
+    }
+
+    function updateCounters(){
+        document.getElementById("e4AlphaCount").innerText=epl4.filter(s=>s.brigade==="Alpha").length;
+        document.getElementById("e4BravoCount").innerText=epl4.filter(s=>s.brigade==="Bravo").length;
+        document.getElementById("e4CharlieCount").innerText=epl4.filter(s=>s.brigade==="Charlie").length;
+        document.getElementById("e4DeltaCount").innerText=epl4.filter(s=>s.brigade==="Delta").length;
+        document.getElementById("e5AlphaCount").innerText=epl5.filter(s=>s.brigade==="Alpha").length;
+        document.getElementById("e5BravoCount").innerText=epl5.filter(s=>s.brigade==="Bravo").length;
+        document.getElementById("e5CharlieCount").innerText=epl5.filter(s=>s.brigade==="Charlie").length;
+    }
+
+    function brigBadge(b){
+        if(!b)return'<span class="brig-badge bb-none">—</span>';
+        const c={Alpha:'bb-alpha',Bravo:'bb-bravo',Charlie:'bb-charlie',Delta:'bb-delta'}, e={Alpha:'🔵',Bravo:'🟢',Charlie:'🟡',Delta:'🔴'};
+        return`<span class="brig-badge ${c[b]}">${e[b]} ${b}</span>`;
+    }
+
+    function renderTable(){
+        const list=getFilteredList(), motifs=getMotifs();
+        let html="";
+        list.forEach((s,idx)=>{
+            const isAbsent=s.presence==="ABSENT";
+            const gradeClass=s.grade==='EPL3'?'grade-epl3':(s.grade==='EPL4'?'grade-epl4':'grade-epl5');
+            const motifOpts=motifs.map(m=>`<option value="${m}" ${s.motif===m?'selected':''}>${m}</option>`).join('');
+            html+=`<tr class="${isAbsent?'absent-row':''}" data-student-id="${s.id}">
+                <td style="text-align:center;">${idx+1}</td>
+                <td style="text-align:center"><span class="grade-badge ${gradeClass}">${s.grade}</span></td>
+                <td style="text-align:center">${brigBadge(s.brigade)}</td>
+                <td>${esc(s.nom)}</td>
+                <td>${esc(s.prenom)}</td>
+                <td style="text-align:center"><select onchange="chgPres('${s.id}',this.value)"><option value="PRESENT" ${!isAbsent?'selected':''}>✅ PRÉSENT</option><option value="ABSENT" ${isAbsent?'selected':''}>❌ ABSENT</option></select></td>
+                <td style="text-align:center"><select class="motif-select" onchange="chgMotif('${s.id}',this.value)" ${!isAbsent?'disabled':''}><option value="">— Sélectionner —</option><option value="__AUTRE__">➕ Autre motif…</option>${motifOpts}</select></td>
+                <td style="text-align:center"><span class="delete-student-btn" onclick="deleteStudent('${s.id}')">🗑️ Suppr.</span></td>
+            </tr>`;
+        });
+        tbody.innerHTML=html;
+        updateStats(); renderRecap(); renderPromoStats();
+    }
+
+    window.chgPres=function(id,val){
+        const s=allStudents.find(x=>x.id===id); if(!s)return;
+        s.presence=val; if(val==="PRESENT")s.motif="";
+        renderTable(); pushToFirestore(); saveMetadata();
+    };
+    window.chgMotif=function(id,val){
+        const s=allStudents.find(x=>x.id===id); if(!s)return;
+        if(val==="__AUTRE__"){const m=prompt("✏️ Motif d'absence :"); if(m&&m.trim()){const clean=m.trim().toUpperCase(); if(!getMotifs().includes(clean))customMotifs.push(clean); s.motif=clean; s.presence="ABSENT"; renderTable(); pushToFirestore(); saveMetadata();} return;}
+        s.motif=val; if(val&&val!=="")s.presence="ABSENT";
+        renderTable(); pushToFirestore(); saveMetadata();
+    };
+    function deleteStudent(id){
+        if(!confirm("Supprimer définitivement cet élève ?")) return;
+        const index=allStudents.findIndex(s=>s.id===id);
+        if(index!==-1) allStudents.splice(index,1);
+        // Re-générer les IDs
+        allStudents.forEach((s,i)=>s.id=`s_${i}`);
+        renderTable(); pushToFirestore(); updateCounters();
+    }
+
+    function updateStats(){
+        const f=getFilteredList(), p=f.filter(s=>s.presence==="PRESENT").length;
+        totalSpan.innerText=f.length; presentSpan.innerText=p; absentSpan.innerText=f.length-p;
+    }
+    function renderRecap(){
+        const abs=getFilteredList().filter(s=>s.presence==="ABSENT");
+        if(!abs.length){recapDiv.innerHTML='<div style="background:#e6f7e6;padding:12px;border-radius:16px;text-align:center;">✅ AUCUN ABSENT</div>'; return;}
+        const groups=new Map();
+        abs.forEach(a=>{let m=a.motif?.trim()?a.motif.toUpperCase():"SANS MOTIF"; if(!groups.has(m))groups.set(m,[]); groups.get(m).push(a);});
+        let h="";
+        for(const[mot,list]of[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0]))){h+=`<div class="motif-group"><div class="motif-header">📌 ${mot} (${list.length})</div><div class="people-list">`; list.forEach(s=>h+=`<span class="person-tag">${s.grade} ${s.brigade?`[${s.brigade}] `:''}${esc(s.prenom)} ${esc(s.nom)}</span>`); h+=`</div></div>`;}
+        recapDiv.innerHTML=h;
+    }
+    function renderPromoStats(){
+        const f=getFilteredList();
+        const e3=f.filter(s=>s.grade==="EPL3"), e3p=e3.filter(s=>s.presence==="PRESENT").length;
+        const e4=f.filter(s=>s.grade==="EPL4"), e4p=e4.filter(s=>s.presence==="PRESENT").length;
+        const e5=f.filter(s=>s.grade==="EPL5"), e5p=e5.filter(s=>s.presence==="PRESENT").length;
+        promoStatsDiv.innerHTML=`<div class="promo-stat-card epl3"><div class="promo-title">🟣 EPL3</div><div class="promo-numbers">📊 ${THEO.EPL3} ✅ ${e3p} ❌ ${THEO.EPL3-e3p}</div></div><div class="promo-stat-card epl4"><div class="promo-title">🟢 EPL4</div><div class="promo-numbers">📊 ${THEO.EPL4} ✅ ${e4p} ❌ ${THEO.EPL4-e4p}</div></div><div class="promo-stat-card epl5"><div class="promo-title">🟡 EPL5</div><div class="promo-numbers">📊 ${THEO.EPL5} ✅ ${e5p} ❌ ${THEO.EPL5-e5p}</div></div>`;
+    }
+
+    // Actions tout présent / tout absent par brigade
+    function setAllPresence(grade, brigade, presence){
+        let list = allStudents.filter(s=>s.grade===grade);
+        if(brigade) list = list.filter(s=>s.brigade===brigade);
+        list.forEach(s=>{s.presence=presence; if(presence==="PRESENT") s.motif="";});
+        renderTable(); pushToFirestore(); saveMetadata();
+    }
+    // Ajout d'un élève
+    window.addStudent = function(promo, brigade){
+        let nom = prompt("Nom :");
+        let prenom = prompt("Prénom :");
+        if(!nom || !prenom) return;
+        nom=nom.toUpperCase(); prenom=prenom.toUpperCase();
+        const newId = `s_${allStudents.length}`;
+        const newStudent = {id:newId, nom, prenom, grade:promo, brigade:brigade || null, presence:"PRESENT", motif:""};
+        allStudents.push(newStudent);
+        // Mettre à jour les listes de référence pour les futures correspondances (optionnel)
+        if(promo==="EPL4" && brigade) {
+            // Ajouter aussi dans BRIGADES_EPL4 pour la normalisation (si besoin)
+            BRIGADES_EPL4[brigade].push([nom, prenom]);
+            epl4Lookup.set(normalize(nom)+"||"+normalize(prenom), brigade);
+        } else if(promo==="EPL5" && brigade) {
+            BRIGADES_EPL5[brigade].push([nom, prenom]);
+            epl5Lookup.set(normalize(nom)+"||"+normalize(prenom), brigade);
+        } else if(promo==="EPL3") {
+            epl3Data.push({nom, prenom});
+        }
+        renderTable(); pushToFirestore(); updateCounters(); saveMetadata();
+    };
+    window.deleteStudent = deleteStudent;
+
+    // Écouteurs pour les boutons "Tout présent/absent" et "Ajouter"
+    const actions = [
+        {id:"presentAll_epl3", grade:"EPL3", brigade:null, pres:"PRESENT"},
+        {id:"absentAll_epl3", grade:"EPL3", brigade:null, pres:"ABSENT"},
+        {id:"presentAll_epl4_Alpha", grade:"EPL4", brigade:"Alpha", pres:"PRESENT"},
+        {id:"absentAll_epl4_Alpha", grade:"EPL4", brigade:"Alpha", pres:"ABSENT"},
+        {id:"presentAll_epl4_Bravo", grade:"EPL4", brigade:"Bravo", pres:"PRESENT"},
+        {id:"absentAll_epl4_Bravo", grade:"EPL4", brigade:"Bravo", pres:"ABSENT"},
+        {id:"presentAll_epl4_Charlie", grade:"EPL4", brigade:"Charlie", pres:"PRESENT"},
+        {id:"absentAll_epl4_Charlie", grade:"EPL4", brigade:"Charlie", pres:"ABSENT"},
+        {id:"presentAll_epl4_Delta", grade:"EPL4", brigade:"Delta", pres:"PRESENT"},
+        {id:"absentAll_epl4_Delta", grade:"EPL4", brigade:"Delta", pres:"ABSENT"},
+        {id:"presentAll_epl5_Alpha", grade:"EPL5", brigade:"Alpha", pres:"PRESENT"},
+        {id:"absentAll_epl5_Alpha", grade:"EPL5", brigade:"Alpha", pres:"ABSENT"},
+        {id:"presentAll_epl5_Bravo", grade:"EPL5", brigade:"Bravo", pres:"PRESENT"},
+        {id:"absentAll_epl5_Bravo", grade:"EPL5", brigade:"Bravo", pres:"ABSENT"},
+        {id:"presentAll_epl5_Charlie", grade:"EPL5", brigade:"Charlie", pres:"PRESENT"},
+        {id:"absentAll_epl5_Charlie", grade:"EPL5", brigade:"Charlie", pres:"ABSENT"}
+    ];
+    actions.forEach(a=>{
+        const btn=document.getElementById(a.id);
+        if(btn) btn.onclick=()=>setAllPresence(a.grade, a.brigade, a.pres);
+    });
+    document.querySelectorAll(".add-student-btn").forEach(btn=>{
+        btn.onclick=()=>{
+            const promo=btn.dataset.promo;
+            const brigade=btn.dataset.brigade || null;
+            addStudent(promo, brigade);
+        };
+    });
+    document.getElementById("resetAllPresentBtn").onclick=()=>{
+        if(confirm("Remettre TOUS les élèves en PRÉSENT ?")){
+            allStudents.forEach(s=>{s.presence="PRESENT"; s.motif="";});
+            renderTable(); pushToFirestore(); saveMetadata();
+        }
+    };
+
+    // Génération bulletin Word (identique à la version précédente)
+    generateDocBtn.addEventListener("click",()=>{
+        const lieu=lieuInput.value.trim()||"BENSLIMANE", date=dateInput.value.trim()||"01/05/2026", filtered=getFilteredList();
+        const e3p=filtered.filter(s=>s.grade==="EPL3"&&s.presence==="PRESENT").length;
+        const e4p=filtered.filter(s=>s.grade==="EPL4"&&s.presence==="PRESENT").length;
+        const e5p=filtered.filter(s=>s.grade==="EPL5"&&s.presence==="PRESENT").length;
+        const totalTheo=THEO.EPL3+THEO.EPL4+THEO.EPL5, totalPres=filtered.filter(s=>s.presence==="PRESENT").length;
+        const absents=filtered.filter(s=>s.presence==="ABSENT");
+        const motifMap=new Map();
+        absents.forEach(a=>{let m=a.motif?.trim()?a.motif.toUpperCase():"SANS MOTIF"; if(!motifMap.has(m))motifMap.set(m,[]); motifMap.get(m).push(`${a.grade} ${a.nom} ${a.prenom} ${a.brigade?`(${a.brigade})`:""}`);});
+        const effectifTable=`<table border="1" style="border-collapse:collapse;width:80%;margin:auto;text-align:center"><thead><tr style="background:#eaeef2"><th>Promotion</th><th>Effectif théorique</th><th>Présents</th><th>Absents</th></tr></thead><tbody><tr><td>EPL3</td><td>${THEO.EPL3}</td><td>${e3p}</td><td>${THEO.EPL3-e3p}</td></tr><tr><td>EPL4</td><td>${THEO.EPL4}</td><td>${e4p}</td><td>${THEO.EPL4-e4p}</td></tr><tr><td>EPL5</td><td>${THEO.EPL5}</td><td>${e5p}</td><td>${THEO.EPL5-e5p}</td></tr><tr style="font-weight:bold"><td>TOTAL</td><td>${totalTheo}</td><td>${totalPres}</td><td>${filtered.length-totalPres}</td></tr></tbody></table>`;
+        let absentRows="";
+        if(absents.length===0) absentRows='<tr><td colspan="2">Aucune absence</td></tr>';
+        else for(const[motif,personnes] of motifMap.entries()) absentRows+=`<tr><td><strong>${motif} (${personnes.length})</strong></td><td>${personnes.join(" ; ")}</td></tr>`;
+        const absentTable=`<table border="1" style="border-collapse:collapse;width:90%;margin:auto"><thead><tr><th>Motif</th><th>Élèves</th></tr></thead><tbody>${absentRows}</tbody></table>`;
+        const docHtml=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Bulletin_Appel_CIPL_${date}</title><style>body{font-family:'Times New Roman',serif;margin:2.5cm;font-size:12pt;}h1,h2{text-align:center;}.info{text-align:right;}</style></head><body><div class="info"><p><strong>Lieu :</strong> ${lieu.toUpperCase()}</p><p><strong>Date :</strong> ${date}</p></div><h1>BULLETIN D'APPEL<br>CIPL</h1><h2>Effectifs</h2>${effectifTable}<h2>Absences par motif</h2>${absentTable}<p><strong>Motifs autorisés :</strong> MISSION, PTC, PCD, PLD, ASM.</p><div style="margin-top:60px;"><p>L'OFFICIER DE PERMANENCE : _________________________</p><p>Le COMMANDANT DU CIPL : _________________________</p></div></body></html>`;
+        const blob=new Blob([docHtml],{type:"application/msword"});
+        const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`Bulletin_Appel_CIPL_${date.replace(/\//g,"-")}.doc`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(a.href);
+        alert("✅ Bulletin Word généré");
+    });
+
+    // ==================== SYNCHRONISATION FIRESTORE ====================
+    let isSyncing=false;
+    function pushToFirestore(){
+        if(isSyncing) return;
+        isSyncing=true;
+        const batch=db.batch();
+        allStudents.forEach(s=>{const ref=studentsCollection.doc(s.id); batch.set(ref,{presence:s.presence, motif:s.motif||""},{merge:true});});
+        batch.commit().then(()=>{document.getElementById("syncStatus").innerText="🟢 Synchronisé"; isSyncing=false;}).catch(err=>{console.error(err); document.getElementById("syncStatus").innerText="🔴 Erreur"; isSyncing=false;});
+    }
+    function listenToFirestore(){
+        studentsCollection.onSnapshot(snapshot=>{
+            snapshot.docChanges().forEach(change=>{
+                if(change.type==="modified"||change.type==="added"){
+                    const data=change.doc.data();
+                    const student=allStudents.find(s=>s.id===change.doc.id);
+                    if(student && !isSyncing){student.presence=data.presence; student.motif=data.motif||"";}
+                }
+            });
+            renderTable();
+        }, err=>console.error(err));
+        metaDoc.onSnapshot(doc=>{if(doc.exists && !isSyncing){const d=doc.data(); if(d.lieu) lieuInput.value=d.lieu; if(d.date) dateInput.value=d.date;}});
+    }
+    function saveMetadata(){metaDoc.set({lieu:lieuInput.value, date:dateInput.value},{merge:true});}
+    async function initSync(){
+        const snapshot=await studentsCollection.get();
+        snapshot.forEach(doc=>{const data=doc.data(); const student=allStudents.find(s=>s.id===doc.id); if(student){student.presence=data.presence; student.motif=data.motif||"";}});
+        renderTable();
+        listenToFirestore();
+    }
+    lieuInput.addEventListener("change",saveMetadata);
+    dateInput.addEventListener("change",saveMetadata);
+    setInterval(()=>{pushToFirestore(); saveMetadata();},30000);
+    initSync();
+
+    // Filtres et recherche
+    document.querySelectorAll(".filter-btn[data-filter]").forEach(btn=>{
+        btn.addEventListener("click",()=>{activeFilter=btn.dataset.filter; document.querySelectorAll(".filter-btn[data-filter]").forEach(b=>b.classList.remove("active")); btn.classList.add("active"); searchInput.value=""; renderTable();});
+    });
+    searchInput.addEventListener("input",()=>renderTable());
+    updateCounters();
+</script>
+</body>
+</html>
